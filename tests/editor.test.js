@@ -30,3 +30,16 @@ test('títulos vazios e novos IDs Trakt não positivos são rejeitados',()=>{
  for(const id of ['0','-1'])assert.throws(()=>d.editSource([0,'folders',0],'sources',0,['traktListId'],id,{raw:true}),/positivo/);
  assert.equal(d.text,fixture);
 });
+
+test('tipos dos filtros conhecidos rejeitam edições inválidas sem modificar documento',()=>{
+ const text='[{"id":"c","title":"C","folders":[{"id":"f","title":"F","sources":[{"provider":"tmdb","tmdbSourceType":"DISCOVER","filters":{"voteCountGte":100,"voteAverageGte":7.5,"year":2026,"withGenres":"16|35","voteAverageLte":null,"extension":{"value":true}}}]}]}]';
+ const d=new Document(text);
+ for(const key of ['voteCountGte','voteAverageGte','year']) for(const bad of ['{}','[]','true','"abc"','1e999']) {
+  assert.throws(()=>d.editSource([0,'folders',0],'sources',0,['filters',key],bad,{raw:true}));
+  assert.equal(d.text,text);assert.equal(d.history.length,0);
+ }
+ for(const bad of ['1.5','2147483648']) assert.throws(()=>d.editSource([0,'folders',0],'sources',0,['filters','voteCountGte'],bad,{raw:true}),/32 bits/);
+ assert.throws(()=>d.editSource([0,'folders',0],'sources',0,['filters','withGenres'],'{}',{raw:true}),/string/);
+ d.editSource([0,'folders',0],'sources',0,['filters','voteAverageGte'],'8.25',{raw:true});
+ assert.match(d.text,/"voteAverageGte":8.25/);assert.match(d.text,/"extension":\{"value":true\}/);
+});

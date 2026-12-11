@@ -11,7 +11,7 @@ npm test
 npm run build
 ```
 
-O build copia somente os cinco arquivos do editor, o manifesto infantil e os 16 PNGs referenciados para `dist/`. Sirva o diretório por um servidor estático de desenvolvimento; ES modules não devem ser abertos via `file://`. A entrada do pacote é `/editor/`. Não há servidor público ou publicação configurada nesta entrega. O workflow `editor-ci.yml` executa testes/build e guarda um artefato, com apenas `contents: read`. Para Pages, uma futura ação autorizada pode publicar esse artefato e abrir `/editor/`; não usar a raiz do repositório como pacote de publicação.
+O build prepara uma pasta nova a cada execução e preserva a saída anterior em `artifacts/build-backup-*/dist`, fora do pacote publicável. Falha durante a cópia mantém o `dist` anterior. Esses backups locais podem ocupar espaço e não integram o artefato da CI. O build copia somente os cinco arquivos do editor, o manifesto infantil e os 16 PNGs referenciados para `dist/`. Sirva o diretório por um servidor estático de desenvolvimento; ES modules não devem ser abertos via `file://`. A entrada do pacote é `/editor/`. Não há servidor público ou publicação configurada nesta entrega. O workflow `editor-ci.yml` executa testes/build e guarda um artefato, com apenas `contents: read`. Para Pages, uma futura ação autorizada pode publicar esse artefato e abrir `/editor/`; não usar a raiz do repositório como pacote de publicação.
 
 ## Fluxo
 

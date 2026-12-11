@@ -69,7 +69,17 @@ export function validate(root) {
         common(s,r,['genre','title','mediaType','sortBy','sortHow'],[]);
         for(const k of ['tmdbId','traktListId']) if(s.children[k] && s.children[k].type!=='null') {type(s.children[k],'number',`${r}.${k}`);if(!/^-?\d+$/.test(val(s,k))) fail(`${r}.${k}`,'esperado inteiro');}
         if(provider==='trakt') field(s,'traktListId','number',r,true);
-        if(s.children.filters && s.children.filters.type!=='null') type(s.children.filters,'object',`${r}.filters`);
+        if(s.children.filters && s.children.filters.type!=='null') {
+          const filters=s.children.filters; type(filters,'object',`${r}.filters`);
+          const stringFilters=['withGenres','withoutGenres','releaseDateGte','releaseDateLte','withOriginalLanguage','withOriginCountry','withKeywords','withoutKeywords','withCompanies','withoutCompanies','withNetworks','watchRegion','withWatchProviders','withoutWatchProviders'];
+          for(const k of stringFilters) field(filters,k,'string',`${r}.filters`,false,true);
+          for(const k of ['voteAverageGte','voteAverageLte','voteCountGte','year']) {
+            const n=filters.children[k]; if(!n || n.type==='null') continue;
+            type(n,'number',`${r}.filters.${k}`);
+            if(!Number.isFinite(Number(n.value))) fail(`${r}.filters.${k}`,'esperado número finito');
+            if(['voteCountGte','year'].includes(k) && (!/^-?\d+$/.test(n.value) || BigInt(n.value)<-2147483648n || BigInt(n.value)>2147483647n)) fail(`${r}.filters.${k}`,'esperado inteiro de 32 bits');
+          }
+        }
       });
     });
   });
