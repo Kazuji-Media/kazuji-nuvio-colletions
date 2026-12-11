@@ -63,7 +63,12 @@ export function validate(root) {
       for(const key of ['sources','catalogSources']) (f.children[key]?.children||[]).forEach((s,si)=>{
         const r=`${q}.${key}.${si}`; type(s,'object',r);const provider=key==='catalogSources'?'addon':val(s,'provider');
         if(key==='sources') field(s,'provider','string',r,true);
-        if(!['addon','tmdb','trakt'].includes(provider)) {warnings.push(`${r}: fonte desconhecida preservada, edição bloqueada`);return;}
+        if (!['addon','tmdb','trakt'].includes(provider)) {
+          const message = provider.toLowerCase() === 'tmdb'
+            ? 'grafia alternativa de TMDB preservada, edição manual indisponível'
+            : 'fonte desconhecida preservada, edição bloqueada';
+          warnings.push(`${r}: ${message}`); return;
+        }
         const required=provider==='addon'?['addonId','type','catalogId']:provider==='tmdb'?['tmdbSourceType']:[];
         required.forEach(k=>field(s,k,'string',r,true));
         common(s,r,['genre','title','mediaType','sortBy','sortHow'],[]);
@@ -91,6 +96,26 @@ export function safeUrl(value) {
   const host=u.hostname.toLowerCase();
   if(u.protocol!=='https:' || u.username || u.password || !host.includes('.') || /(^localhost$|\.localhost$|\.local$|\.internal$|\.test$)/.test(host) || /^[\d.]+$/.test(host) || host.includes(':')) throw new Error('Use HTTPS público, sem credenciais ou endereço local');
   return value;
+}
+// Both clients match TMDB provider and enum values without regard to case.
+export function directorMovieOption(folder, index) {
+  const source = folder?.children.sources?.children[index];
+  if (!source || val(source, 'provider')?.toLowerCase() !== 'tmdb') return null;
+  const type = val(source, 'tmdbSourceType')?.toUpperCase();
+  if (type !== 'PERSON' && type !== 'DIRECTOR') return null;
+
+  if (folder.children.catalogSources?.children.length) {
+    return {error: 'As duas listas de fontes estão preenchidas. Confira a origem da pasta antes de editar.'};
+  }
+  const id = source.children.tmdbId;
+  if (id?.type !== 'number' || !/^[1-9]\d{0,9}$/.test(id.value) || Number(id.value) > 2147483647) {
+    return {error: 'Confira o ID da pessoa no TMDB para usar o filtro de direção.'};
+  }
+  const media = source.children.mediaType;
+  if (media && media.type !== 'null' && media.type !== 'string') {
+    return {error: 'O tipo de mídia desta fonte precisa de revisão.'};
+  }
+  return {source, id: id.value, director: type === 'DIRECTOR', movie: media?.value?.toUpperCase() === 'MOVIE'};
 }
 export class Document {
   constructor(text){this.original=text;this.text=text;this.root=parse(text);this.warnings=validate(this.root);this.history=[];}
@@ -120,6 +145,32 @@ export class Document {
     if(!['addon','tmdb','trakt'].includes(provider)) throw new Error('Fonte desconhecida: preservada sem edição');
     if(folder.children.sources && folder.children.catalogSources) throw new Error('Dois arrays de fontes: edição bloqueada para evitar divergência. Revise o arquivo de origem.');
     this.set([...folderPath,key,index,...field],value,options);
+  }
+  restrictTmdbSourceToDirectedMovies(folderPath, index) {
+    const folder = at(this.root, folderPath);
+    const option = directorMovieOption(folder, index);
+    if (!option || option.error) {
+      throw new Error(option?.error || 'Escolha uma fonte TMDB de pessoa ou diretor.');
+    }
+    if (option.director && option.movie) return false;
+
+    const {source, id} = option;
+    const edits = [];
+    if (!option.director) edits.push({...source.children.tmdbSourceType, token: '"DIRECTOR"'});
+    if (!option.movie) {
+      const media = source.children.mediaType;
+      if (media) edits.push({...media, token: '"MOVIE"'});
+      else edits.push({start: source.end - 1, end: source.end - 1, token: ',"mediaType":"MOVIE"'});
+    }
+    // Apply offsets from right to left so all spans refer to the original text.
+    let next = this.text;
+    for (const {start, end, token} of edits.sort((a, b) => b.start - a.start)) {
+      next = next.slice(0, start) + token + next.slice(end);
+    }
+    const target = [val(at(this.root, [folderPath[0]]), 'title'), val(folder, 'title')].join(' → ');
+    this.commit(next, `${folderPath.join('.')}.sources.${index} → DIRECTOR / MOVIE`,
+      `${target} · Fonte ${index + 1}: apenas filmes dirigidos pela pessoa (TMDB ${id}).`);
+    return true;
   }
   reorder(path,index,delta) {
     const n=at(this.root,path);if(n?.type!=='array') throw new Error('Lista inválida');const target=index+delta;

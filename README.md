@@ -94,4 +94,4 @@ As duas animações foram publicadas pelos perfis verificados [NETFLIX](https://
 
 ## Configurador de coleções
 
-Editor estático em [editor/index.html](editor/index.html), com importação local, edição preservando tokens JSON, galeria infantil, calendário simulado e exportação com backup. Veja [como executar, testar e as limitações](docs/editor.md). Nenhuma publicação Pages é ativada por esta implementação.
+Abra o [configurador de coleções do Kazuji](https://kazuji-media.github.io/kazuji-nuvio-colletions/editor/) no celular ou no computador. Use **Carregar exemplo sintético** para experimentar a galeria infantil e o calendário. Para editar suas pastas, importe o JSON completo exportado pelo Nuvio. A edição acontece na aba e o backup conserva o arquivo original. [Como usar o editor e levar o resultado ao Nuvio](docs/editor.md)

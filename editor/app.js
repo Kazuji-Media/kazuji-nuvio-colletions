@@ -1,4 +1,4 @@
-import {Document,at,val,safeUrl,MAX_BYTES} from './document.js';
+import {Document,at,val,safeUrl,MAX_BYTES,directorMovieOption} from './document.js';
 import {calendar,saoPauloDate} from './calendar.js';
 const $=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
@@ -20,7 +20,24 @@ function field(parent,path,key,label,{choices,kind='string',source}={}){
   if(choices){input=el('select');const current=node?.value;if(current && !choices.includes(current))choices=[current,...choices];for(const v of choices){const names={FOLLOW_LAYOUT:'Seguir layout do cliente',TABBED_GRID:'Grade com abas',ROWS:'Linhas',LANDSCAPE:'Paisagem · 16:9',POSTER:'Retrato · 2:3',SQUARE:'Quadrado'};const o=el('option',names[v]||v);o.value=v;input.append(o);}input.value=current??choices[0];}
   else {input=el('input');input.type='text';input.value=node?.type==='null'?'':node?.value??'';}
   if(kind==='boolean'){input=el('select');for(const [v,t] of [['','Padrão do cliente'],['true','Sim'],['false','Não']]){const o=el('option',t);o.value=v;input.append(o);}input.value=node?.type==='null'?'':node?.value??'';}
-  input.onchange=()=>guard(()=>{const previous=at(doc.root,[...path,key]);try{change(()=>{if(kind==='boolean'&&!input.value)throw new Error('Para remover um campo, restaure o arquivo original.');const options={raw:kind==='number'||kind==='boolean'};if(source)doc.editSource(fp(),source.key,source.index,[...source.nested,key],input.value,options);else doc.set([...path,key],input.value,options);},true);}catch(error){input.value=previous?.type==='null'?'':previous?.value??'';throw error;}});
+  if (source && !source.nested.length) input.dataset.sourceField = key;
+  input.onchange = () => guard(() => {
+    const previous = at(doc.root, [...path, key]);
+    const details = source && input.closest('.source');
+    try {
+      change(() => {
+        if (kind === 'boolean' && !input.value) throw new Error('Para remover um campo, restaure o arquivo original.');
+        const options = {raw: kind === 'number' || kind === 'boolean'};
+        if (source) doc.editSource(fp(), source.key, source.index, [...source.nested, key], input.value, options);
+        else doc.set([...path, key], input.value, options);
+      }, true);
+      if (details) delete details.dataset.editError;
+    } catch (error) {
+      input.value = previous?.type === 'null' ? '' : previous?.value ?? '';
+      if (details) details.dataset.editError = error.message;
+      throw error;
+    }
+  });
   l.append(input);parent.append(l);
 }
 function selector(parent,label,nodes,current,onchange){const l=el('label',label),s=el('select');s.dataset.selector=label;nodes.forEach((n,i)=>{const o=el('option',`${i+1}. ${val(n,'title')}`);o.value=i;s.append(o);});s.value=current;s.onchange=()=>onchange(Number(s.value));l.append(s);parent.append(l);}
@@ -42,13 +59,92 @@ function render(){
  const undo=button('Desfazer última alteração',()=>{doc.undo();images=false;render();});undo.id='undo-edit';undo.disabled=!doc.history.length;root.append(undo);renderPreview();renderExport();
 }
 const filterKeys=['withGenres','withoutGenres','releaseDateGte','releaseDateLte','voteAverageGte','voteAverageLte','voteCountGte','withOriginalLanguage','withOriginCountry','withKeywords','withoutKeywords','withCompanies','withoutCompanies','withNetworks','year','watchRegion','withWatchProviders','withoutWatchProviders'];
-function renderSource(parent,s,key,index){const d=el('details',undefined,'source'),provider=key==='catalogSources'?'addon':val(s,'provider');d.append(el('summary',`Fonte ${index+1} · ${provider} (${key})`));
- if(!['addon','tmdb','trakt'].includes(provider)|| (folder().children.sources&&folder().children.catalogSources)){d.append(el('p','Fonte preservada sem edição: tipo desconhecido ou dois arrays presentes. Revise o arquivo de origem para evitar divergências.'));}
- else {const fields=el('div',undefined,'fields'),path=[...fp(),key,index];const keys=provider==='addon'?['addonId','type','catalogId','genre']:provider==='tmdb'?['tmdbSourceType','tmdbId','mediaType','sortBy']:['traktListId','title','mediaType','sortBy','sortHow'];for(const k of keys)field(fields,path,k,k,{kind:['tmdbId','traktListId'].includes(k)?'number':'string',source:{key,index,nested:[]}});d.append(fields);
- if(provider==='tmdb'){d.append(el('p','DIRECTOR com MOVIE seleciona créditos de direção. PERSON é outro tipo. IDs múltiplos dos filtros são textos; mantenha vírgulas e barras.'));
- if(s.children.filters?.type==='object'){const filters=el('div',undefined,'fields');for(const k of filterKeys)if(s.children.filters.children[k]){const n=s.children.filters.children[k];if(['string','number','boolean'].includes(n.type))field(filters,[...path,'filters'],k,k,{kind:n.type,source:{key,index,nested:['filters']}});}d.append(filters);}}
- }
- const raw=el('details'),sourceText=el('pre',doc.text.slice(s.start,s.end));sourceText.dataset.sourcePath=JSON.stringify([...fp(),key,index]);raw.append(el('summary','Ver objeto original / atual'),sourceText);d.append(raw);parent.append(d);
+function addDirectorMovieControl(details, index) {
+  const note = el('p');
+  note.tabIndex = -1;
+  const apply = button('Usar apenas filmes dirigidos', () => {
+    // A click can blur a field, reject its pending edit and restore the old person ID.
+    if (details.dataset.editError) {
+      $('message').textContent = details.dataset.editError + ' O valor anterior foi restaurado. Confira a fonte.';
+      delete details.dataset.editError;
+      return;
+    }
+    change(() => doc.restrictTmdbSourceToDirectedMovies(fp(), index), true);
+    const source = folder().children.sources.children[index];
+    for (const input of details.querySelectorAll('[data-source-field]')) {
+      const key = input.dataset.sourceField;
+      if (key === 'tmdbSourceType' || key === 'mediaType') input.value = val(source, key);
+    }
+    refresh();
+    note.focus();
+  });
+  function refresh() {
+    const option = directorMovieOption(folder(), index);
+    note.hidden = !option;
+    apply.hidden = !option || !!option.error || (option.director && option.movie);
+    if (!option) return;
+    if (option.error) {
+      note.textContent = option.error;
+      return;
+    }
+    const configured = option.director && option.movie;
+    const scope = folder().children.sources.children.length > 1
+      ? ' As outras fontes continuam contribuindo para esta pasta.' : '';
+    note.textContent = (configured
+      ? `Esta fonte traz apenas filmes dirigidos pela pessoa de ID ${option.id} no TMDB.`
+      : `Pessoa de ID ${option.id} no TMDB.`) + scope;
+  }
+  details.append(note, apply);
+  details.addEventListener('change', refresh);
+  refresh();
+}
+
+function renderSource(parent, source, key, index) {
+  const details = el('details', undefined, 'source');
+  const provider = key === 'catalogSources' ? 'addon' : val(source, 'provider');
+  const path = [...fp(), key, index];
+  details.append(el('summary', `Fonte ${index + 1} · ${provider} (${key})`));
+
+  const bothArrays = folder().children.sources && folder().children.catalogSources;
+  if (bothArrays) {
+    details.append(el('p', 'Edição manual bloqueada porque a pasta contém as duas listas de fontes.'));
+  } else if (!['addon', 'tmdb', 'trakt'].includes(provider)) {
+    details.append(el('p', 'Edição manual indisponível para esta fonte.'));
+  } else {
+    const fields = el('div', undefined, 'fields');
+    const keys = {
+      addon: ['addonId', 'type', 'catalogId', 'genre'],
+      tmdb: ['tmdbSourceType', 'tmdbId', 'mediaType', 'sortBy'],
+      trakt: ['traktListId', 'title', 'mediaType', 'sortBy', 'sortHow'],
+    };
+    for (const name of keys[provider]) {
+      field(fields, path, name, name, {
+        kind: ['tmdbId','traktListId'].includes(name) ? 'number' : 'string',
+        source: {key, index, nested: []},
+      });
+    }
+    details.append(fields);
+    if (provider === 'tmdb' && source.children.filters?.type === 'object') {
+      const filters = el('div', undefined, 'fields');
+      for (const name of filterKeys) {
+        const node = source.children.filters.children[name];
+        if (!node || !['string','number','boolean'].includes(node.type)) continue;
+        field(filters, [...path, 'filters'], name, name, {
+          kind: node.type, source: {key, index, nested: ['filters']},
+        });
+      }
+      if (filters.childElementCount) {
+        details.append(el('p', 'Mantenha as vírgulas e barras dos filtros que contêm vários IDs.'), filters);
+      }
+    }
+  }
+  if (key === 'sources' && provider.toLowerCase() === 'tmdb') addDirectorMovieControl(details, index);
+  const raw = el('details');
+  const sourceText = el('pre', doc.text.slice(source.start, source.end));
+  sourceText.dataset.sourcePath = JSON.stringify(path);
+  raw.append(el('summary','Ver objeto original / atual'), sourceText);
+  details.append(raw);
+  parent.append(details);
 }
 function renderPreview(){const p=$('preview');p.replaceChildren();if(!doc){p.append(el('p','Sua organização aparecerá aqui.','muted'));return;}
  for(const c of doc.root.children){p.append(el('h3',val(c,'title')));for(const f of c.children.folders.children){const tile=el('div',undefined,`preview-tile ${val(f,'tileShape')||'LANDSCAPE'}`);tile.setAttribute('aria-label',val(f,'title'));const focus=$('preview-state').value==='focus'&&val(f,'focusGifEnabled')!=='false';const art=(focus&&val(f,'focusGifUrl'))||val(f,'coverImageUrl');if(images&&art){try{const img=el('img');img.alt=val(f,'title');img.loading='lazy';img.referrerPolicy='no-referrer';img.src=safeUrl(art);img.onerror=()=>{img.replaceWith(el('small','Não foi possível carregar esta arte.'));};tile.append(img);}catch {tile.append(el('small','Arte preservada; carregamento bloqueado.'));}}if(val(f,'hideTitle')!=='true')tile.append(el('strong',val(f,'title')));tile.append(el('p',`${(f.children.sources?.children||f.children.catalogSources?.children||[]).length} fonte(s)`));p.append(tile);}}

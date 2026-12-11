@@ -50,3 +50,67 @@ test('resumo usa nomes legíveis e edição sem efeito não gera histórico',()=
  d.set([0,'folders',0,'tileShape'],'LANDSCAPE');assert.equal(d.history.length,1);
  assert.match(d.history[0].label,/0.folders.0.tileShape/);
 });
+
+const selectedFolder = [0, 'folders', 0];
+const spielberg = {provider: 'tmdb', tmdbSourceType: 'PERSON', tmdbId: 488};
+
+function exportWithSources(sources, extraFolderFields = {}) {
+  const folders = [{id: 'f', title: 'Spielberg', sources, ...extraFolderFields}];
+  return JSON.stringify([{id: 'c', title: 'Diretores', folders}], null, 2);
+}
+
+test('restringe uma única fonte de pessoa e desfaz os dois campos juntos', () => {
+  const text = exportWithSources([
+    {...spielberg, mediaType: 'TV', sortBy: 'popularity.desc', filters: {withGenres: '16,35|12'}},
+    {provider: 'trakt', traktListId: 5715},
+  ], {catalogSources: [], extra: {id: 5715}}).replaceAll('5715', '9223372036854775807');
+  const doc = new Document(text);
+  assert.throws(() => doc.editSource(selectedFolder, 'sources', 0, ['mediaType'], 'MOVIE'), /Dois arrays/);
+  assert.ok(doc.restrictTmdbSourceToDirectedMovies(selectedFolder, 0));
+  assert.equal(doc.text, text.replace('"PERSON"', '"DIRECTOR"').replace('"TV"', '"MOVIE"'));
+  assert.match(doc.history[0].summary, /Fonte 1.*488/);
+  assert.equal(doc.restrictTmdbSourceToDirectedMovies(selectedFolder, 0), false);
+  assert.equal(doc.history.length, 1);
+  assert.equal(doc.backup(), text);
+  doc.undo();
+  assert.equal(doc.text, text);
+});
+
+test('campo de mídia ausente ou nulo e grafias aceitas pelos clientes', () => {
+  for (const media of [{}, {mediaType: null}]) {
+    const doc = new Document(exportWithSources([{...spielberg, ...media}]));
+    assert.ok(doc.restrictTmdbSourceToDirectedMovies(selectedFolder, 0));
+    assert.equal(val(at(doc.root, [...selectedFolder, 'sources', 0]), 'mediaType'), 'MOVIE');
+    doc.undo();
+    assert.equal(doc.text, doc.original);
+  }
+  const text = exportWithSources([{...spielberg, provider: 'TMDB', tmdbSourceType: 'person',
+    tmdbId: 2147483647, mediaType: 'movie'}]);
+  const doc = new Document(text);
+  assert.ok(doc.restrictTmdbSourceToDirectedMovies(selectedFolder, 0));
+  assert.equal(doc.text, text.replace('"person"', '"DIRECTOR"'));
+  const alreadySet = new Document(text.replace('"person"', '"director"'));
+  assert.equal(alreadySet.restrictTmdbSourceToDirectedMovies(selectedFolder, 0), false);
+  assert.equal(alreadySet.text, alreadySet.original);
+  assert.equal(alreadySet.history.length, 0);
+});
+
+test('fontes incompatíveis, IDs inválidos e duas listas preenchidas preservam o original', () => {
+  const inputs = [
+    exportWithSources([spielberg], {catalogSources: [{addonId: 'a', type: 'movie', catalogId: 'b'}]}),
+    exportWithSources([{provider: 'addon', addonId: 'a', type: 'movie', catalogId: 'b'}]),
+    exportWithSources([{provider: 'trakt', traktListId: 1}]),
+    exportWithSources([{provider: 'future', untouched: true}]),
+    exportWithSources([{...spielberg, provider: 'TMDB', mediaType: {extension: true}}]),
+    ...['COMPANY','DISCOVER','NETWORK','LIST','COLLECTION'].map(tmdbSourceType =>
+      exportWithSources([{...spielberg, tmdbSourceType}])),
+    ...[undefined,null,0,-1,2147483648].map(tmdbId => exportWithSources([{...spielberg, tmdbId}])),
+    exportWithSources([spielberg]).replace('488', '9'.repeat(1000)),
+  ];
+  for (const text of inputs) {
+    const doc = new Document(text);
+    assert.throws(() => doc.restrictTmdbSourceToDirectedMovies(selectedFolder, 0));
+    assert.equal(doc.text, text);
+    assert.equal(doc.history.length, 0);
+  }
+});
