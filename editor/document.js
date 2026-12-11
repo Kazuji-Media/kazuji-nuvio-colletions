@@ -121,6 +121,37 @@ export class Document {
     if(folder.children.sources && folder.children.catalogSources) throw new Error('Dois arrays de fontes: edição bloqueada para evitar divergência. Revise o arquivo de origem.');
     this.set([...folderPath,key,index,...field],value,options);
   }
+  restrictTmdbSourceToDirectedMovies(folderPath,key,index) {
+    const folder=at(this.root,folderPath),source=folder?.children?.[key]?.children?.[index];
+    if(!folder || folder.type!=='object' || !source) throw new Error('Fonte selecionada não encontrada.');
+    const provider=key==='catalogSources'?'addon':val(source,'provider'),normalizedProvider=typeof provider==='string'?provider.toLowerCase():'';
+    if(normalizedProvider==='addon' || normalizedProvider==='trakt') throw new Error('A ação vale somente para uma fonte TMDB de pessoa/diretor.');
+    if(normalizedProvider!=='tmdb') throw new Error('Fonte desconhecida: preservada sem edição.');
+    const type=val(source,'tmdbSourceType'),normalizedType=typeof type==='string'?type.toUpperCase():'';
+    if(!['PERSON','DIRECTOR'].includes(normalizedType)) throw new Error('A ação vale somente para uma fonte TMDB de pessoa/diretor.');
+    const id=source.children.tmdbId;
+    if(id?.type!=='number' || id.value.length>10 || !/^[1-9]\d*$/.test(id.value) || BigInt(id.value)>2147483647n) throw new Error('A fonte precisa ter um ID de pessoa inteiro positivo de 32 bits.');
+    const current=folder.children.sources?.children?.length||0,legacy=folder.children.catalogSources?.children?.length||0;
+    if(current && legacy) throw new Error('Duas listas de fontes preenchidas: ação bloqueada para evitar divergência. Revise o arquivo de origem.');
+
+    const changes=[];
+    const sourceType=source.children.tmdbSourceType;
+    if(normalizedType!=='DIRECTOR') changes.push({start:sourceType.start,end:sourceType.end,text:'"DIRECTOR"'});
+    const mediaType=source.children.mediaType;
+    if(mediaType) {
+      if(mediaType.type!=='string' || typeof mediaType.value!=='string' || mediaType.value.toUpperCase()!=='MOVIE') changes.push({start:mediaType.start,end:mediaType.end,text:'"MOVIE"'});
+    } else {
+      changes.push({start:source.end-1,end:source.end-1,text:`${Object.keys(source.children).length?',':''}"mediaType":"MOVIE"`});
+    }
+    if(!changes.length) return false;
+    let next=this.text;
+    for(const edit of changes.sort((a,b)=>b.start-a.start)) next=next.slice(0,edit.start)+edit.text+next.slice(edit.end);
+    const collection=at(this.root,[folderPath[0]]);
+    const target=[val(collection,'title'),val(folder,'title')].filter(Boolean).join(' → ');
+    const summary=`${target}: somente a Fonte ${index+1} desta pasta passa a trazer filmes dirigidos pela pessoa (ID ${id.value}). As demais fontes não foram alteradas.`;
+    this.commit(next,`${folderPath.join('.')}.${key}.${index}: restringida a créditos de direção para filmes (ID ${id.value})`,summary);
+    return true;
+  }
   reorder(path,index,delta) {
     const n=at(this.root,path);if(n?.type!=='array') throw new Error('Lista inválida');const target=index+delta;
     if(target<0||target>=n.children.length)return;

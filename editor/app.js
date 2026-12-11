@@ -20,7 +20,8 @@ function field(parent,path,key,label,{choices,kind='string',source}={}){
   if(choices){input=el('select');const current=node?.value;if(current && !choices.includes(current))choices=[current,...choices];for(const v of choices){const names={FOLLOW_LAYOUT:'Seguir layout do cliente',TABBED_GRID:'Grade com abas',ROWS:'Linhas',LANDSCAPE:'Paisagem · 16:9',POSTER:'Retrato · 2:3',SQUARE:'Quadrado'};const o=el('option',names[v]||v);o.value=v;input.append(o);}input.value=current??choices[0];}
   else {input=el('input');input.type='text';input.value=node?.type==='null'?'':node?.value??'';}
   if(kind==='boolean'){input=el('select');for(const [v,t] of [['','Padrão do cliente'],['true','Sim'],['false','Não']]){const o=el('option',t);o.value=v;input.append(o);}input.value=node?.type==='null'?'':node?.value??'';}
-  input.onchange=()=>guard(()=>{const previous=at(doc.root,[...path,key]);try{change(()=>{if(kind==='boolean'&&!input.value)throw new Error('Para remover um campo, restaure o arquivo original.');const options={raw:kind==='number'||kind==='boolean'};if(source)doc.editSource(fp(),source.key,source.index,[...source.nested,key],input.value,options);else doc.set([...path,key],input.value,options);},true);}catch(error){input.value=previous?.type==='null'?'':previous?.value??'';throw error;}});
+  if(source)input.dataset.sourceField=[source.key,source.index,...source.nested,key].join('-');
+  input.onchange=()=>guard(()=>{const previous=at(doc.root,[...path,key]),refreshSourceAction=source&&source.nested.length===0&&['tmdbSourceType','tmdbId'].includes(key);try{change(()=>{if(kind==='boolean'&&!input.value)throw new Error('Para remover um campo, restaure o arquivo original.');const options={raw:kind==='number'||kind==='boolean'};if(source)doc.editSource(fp(),source.key,source.index,[...source.nested,key],input.value,options);else doc.set([...path,key],input.value,options);},!refreshSourceAction);if(refreshSourceAction)document.querySelector(`[data-source-field="${[source.key,source.index,...source.nested,key].join('-')}"]`)?.focus();}catch(error){input.value=previous?.type==='null'?'':previous?.value??'';throw error;}});
   l.append(input);parent.append(l);
 }
 function selector(parent,label,nodes,current,onchange){const l=el('label',label),s=el('select');s.dataset.selector=label;nodes.forEach((n,i)=>{const o=el('option',`${i+1}. ${val(n,'title')}`);o.value=i;s.append(o);});s.value=current;s.onchange=()=>onchange(Number(s.value));l.append(s);parent.append(l);}
@@ -42,12 +43,27 @@ function render(){
  const undo=button('Desfazer última alteração',()=>{doc.undo();images=false;render();});undo.id='undo-edit';undo.disabled=!doc.history.length;root.append(undo);renderPreview();renderExport();
 }
 const filterKeys=['withGenres','withoutGenres','releaseDateGte','releaseDateLte','voteAverageGte','voteAverageLte','voteCountGte','withOriginalLanguage','withOriginCountry','withKeywords','withoutKeywords','withCompanies','withoutCompanies','withNetworks','year','watchRegion','withWatchProviders','withoutWatchProviders'];
-function renderSource(parent,s,key,index){const d=el('details',undefined,'source'),provider=key==='catalogSources'?'addon':val(s,'provider');d.append(el('summary',`Fonte ${index+1} · ${provider} (${key})`));
- if(!['addon','tmdb','trakt'].includes(provider)|| (folder().children.sources&&folder().children.catalogSources)){d.append(el('p','Fonte preservada sem edição: tipo desconhecido ou dois arrays presentes. Revise o arquivo de origem para evitar divergências.'));}
- else {const fields=el('div',undefined,'fields'),path=[...fp(),key,index];const keys=provider==='addon'?['addonId','type','catalogId','genre']:provider==='tmdb'?['tmdbSourceType','tmdbId','mediaType','sortBy']:['traktListId','title','mediaType','sortBy','sortHow'];for(const k of keys)field(fields,path,k,k,{kind:['tmdbId','traktListId'].includes(k)?'number':'string',source:{key,index,nested:[]}});d.append(fields);
- if(provider==='tmdb'){d.append(el('p','DIRECTOR com MOVIE seleciona créditos de direção. PERSON é outro tipo. IDs múltiplos dos filtros são textos; mantenha vírgulas e barras.'));
- if(s.children.filters?.type==='object'){const filters=el('div',undefined,'fields');for(const k of filterKeys)if(s.children.filters.children[k]){const n=s.children.filters.children[k];if(['string','number','boolean'].includes(n.type))field(filters,[...path,'filters'],k,k,{kind:n.type,source:{key,index,nested:['filters']}});}d.append(filters);}}
+function renderSource(parent,s,key,index){const d=el('details',undefined,'source'),provider=key==='catalogSources'?'addon':val(s,'provider'),providerIsTmdb=key!=='catalogSources'&&typeof provider==='string'&&provider.toLowerCase()==='tmdb',currentSources=folder().children.sources?.children||[],legacySources=folder().children.catalogSources?.children||[],hasBothArrays=!!folder().children.sources&&!!folder().children.catalogSources,hasBothFilled=currentSources.length>0&&legacySources.length>0;d.dataset.sourceDetails=`${key}-${index}`;d.append(el('summary',`Fonte ${index+1} · ${provider} (${key})`));
+ if(!['addon','tmdb','trakt'].includes(provider)){d.append(el('p',providerIsTmdb?'Edição manual preservada para esta variação de provider; somente a ação contextual de direção pode ser usada.':'Fonte desconhecida preservada sem edição.'));
+ } else if(hasBothArrays){d.append(el('p','Edição manual bloqueada porque os dois arrays de fontes existem. Revise o arquivo de origem para evitar divergências.'));
+ } else {const fields=el('div',undefined,'fields'),path=[...fp(),key,index];const keys=provider==='addon'?['addonId','type','catalogId','genre']:provider==='tmdb'?['tmdbSourceType','tmdbId','mediaType','sortBy']:['traktListId','title','mediaType','sortBy','sortHow'];for(const k of keys)field(fields,path,k,k,{kind:['tmdbId','traktListId'].includes(k)?'number':'string',source:{key,index,nested:[]}});d.append(fields);
  }
+ if(providerIsTmdb){
+  d.append(el('p','DIRECTOR com MOVIE seleciona créditos de direção. PERSON é outro tipo. IDs múltiplos dos filtros são textos; mantenha vírgulas e barras.'));
+  const type=val(s,'tmdbSourceType'),normalizedType=typeof type==='string'?type.toUpperCase():'',id=s.children.tmdbId,idValid=id?.type==='number'&&id.value.length<=10&&/^[1-9]\d*$/.test(id.value)&&BigInt(id.value)<=2147483647n;
+  if(['PERSON','DIRECTOR'].includes(normalizedType)&&idValid&&!hasBothFilled){
+   d.append(el('p','A mudança altera somente esta fonte TMDB; as outras fontes desta pasta permanecem como estão.'));
+   const action=button('Restringir esta fonte a filmes dirigidos por esta pessoa',()=>{
+    const changed=doc.restrictTmdbSourceToDirectedMovies(fp(),key,index);images=false;render();
+    $('message').textContent=changed?`Fonte ${index+1}: filmes dirigidos pela pessoa (ID ${id.value}). As outras fontes desta pasta não foram alteradas. Use “Desfazer última alteração” para restaurar.`:`Esta fonte já está configurada para filmes dirigidos pela pessoa (ID ${id.value}); nenhuma alteração foi feita.`;
+    const details=document.querySelector(`[data-source-details="${key}-${index}"]`);if(details)details.open=true;document.querySelector(`[data-source-action="${key}-${index}"]`)?.focus();
+   });action.dataset.sourceAction=`${key}-${index}`;d.append(action);
+  } else if(['PERSON','DIRECTOR'].includes(normalizedType)&&!idValid){
+   d.append(el('p','A ação de direção exige o ID tmdbId existente como inteiro positivo de 32 bits.'));
+  }
+  if(s.children.filters?.type==='object'){const filters=el('div',undefined,'fields');for(const k of filterKeys)if(s.children.filters.children[k]){const n=s.children.filters.children[k];if(['string','number','boolean'].includes(n.type))field(filters,[...fp(),key,index,'filters'],k,k,{kind:n.type,source:{key,index,nested:['filters']}});}d.append(filters);}
+ }
+ if(hasBothFilled&&providerIsTmdb&&['PERSON','DIRECTOR'].includes(String(val(s,'tmdbSourceType')).toUpperCase()))d.append(el('p','A ação está bloqueada porque as duas listas de fontes estão preenchidas.'));
  const raw=el('details'),sourceText=el('pre',doc.text.slice(s.start,s.end));sourceText.dataset.sourcePath=JSON.stringify([...fp(),key,index]);raw.append(el('summary','Ver objeto original / atual'),sourceText);d.append(raw);parent.append(d);
 }
 function renderPreview(){const p=$('preview');p.replaceChildren();if(!doc){p.append(el('p','Sua organização aparecerá aqui.','muted'));return;}

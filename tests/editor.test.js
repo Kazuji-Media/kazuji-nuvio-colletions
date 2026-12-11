@@ -50,3 +50,41 @@ test('resumo usa nomes legíveis e edição sem efeito não gera histórico',()=
  d.set([0,'folders',0,'tileShape'],'LANDSCAPE');assert.equal(d.history.length,1);
  assert.match(d.history[0].label,/0.folders.0.tileShape/);
 });
+
+test('ação contextual limita uma fonte TMDB Spielberg a créditos de direção com undo único',()=>{
+ const text='[{"id":"c","title":"Coleção","folders":[{"id":"f","title":"Diretores","sources":[{"provider":"tmdb","tmdbSourceType":"PERSON","tmdbId":488,"mediaType":"TV","sortBy":"popularity.desc","filters":{"withGenres":"16,35|12","extension":{"large":9223372036854775807}}},{"provider":"trakt","traktListId":9223372036854775807,"title":"Outra fonte"}],"catalogSources":[]}]}]';
+ const d=new Document(text),path=[0,'folders',0];
+ assert.throws(()=>d.editSource(path,'sources',0,['mediaType'],'MOVIE'),/Dois arrays/,'edição manual geral continua bloqueada');
+ const changed=d.restrictTmdbSourceToDirectedMovies(path,'sources',0);
+ assert.equal(changed,true);assert.equal(d.history.length,1);assert.equal(d.backup(),text);
+ const source=at(d.root,[...path,'sources',0]);
+ assert.equal(val(source,'provider'),'tmdb');assert.equal(val(source,'tmdbSourceType'),'DIRECTOR');assert.equal(val(source,'tmdbId'),'488');assert.equal(val(source,'mediaType'),'MOVIE');
+ assert.match(d.text,/"sortBy":"popularity.desc"/);assert.match(d.text,/"withGenres":"16,35\|12"/);assert.match(d.text,/9223372036854775807/);assert.match(d.text,/"provider":"trakt"/);assert.match(d.text,/"catalogSources":\[\]/);
+ assert.match(d.history[0].summary,/somente a Fonte 1 desta pasta/);assert.match(d.history[0].summary,/ID 488/);
+ assert.equal(d.restrictTmdbSourceToDirectedMovies(path,'sources',0),false);assert.equal(d.history.length,1,'ação idempotente não cria undo');
+ d.undo();assert.equal(d.text,text);assert.equal(d.backup(),text);
+});
+
+test('ação contextual aceita catalogSources ausente e mantém bloqueios por tipo e ID',()=>{
+ const make=(source,other='')=>`[{"id":"c","title":"C","folders":[{"id":"f","title":"F","sources":[${source}]${other}}]}]`;
+ const person='{"provider":"tmdb","tmdbSourceType":"PERSON","tmdbId":488}';
+ const absent=new Document(make(person));assert.equal(absent.restrictTmdbSourceToDirectedMovies([0,'folders',0],'sources',0),true);assert.match(absent.text,/"mediaType":"MOVIE"/);
+ const int32Max=new Document(make('{"provider":"tmdb","tmdbSourceType":"PERSON","tmdbId":2147483647}'));assert.equal(int32Max.restrictTmdbSourceToDirectedMovies([0,'folders',0],'sources',0),true);
+ const variants=new Document(make('{"provider":"TMDB","tmdbSourceType":"person","tmdbId":488,"mediaType":"movie"}'));assert.equal(variants.restrictTmdbSourceToDirectedMovies([0,'folders',0],'sources',0),true);assert.match(variants.text,/"provider":"TMDB","tmdbSourceType":"DIRECTOR","tmdbId":488,"mediaType":"movie"/);
+ const equivalentText=make('{"provider":"TMDB","tmdbSourceType":"director","tmdbId":488,"mediaType":"movie"}'),equivalent=new Document(equivalentText);assert.equal(equivalent.restrictTmdbSourceToDirectedMovies([0,'folders',0],'sources',0),false);assert.equal(equivalent.text,equivalentText);assert.equal(equivalent.history.length,0);
+ const both=make(person,',"catalogSources":[{"addonId":"a","type":"movie","catalogId":"c"}]');
+ assert.throws(()=>new Document(both).restrictTmdbSourceToDirectedMovies([0,'folders',0],'sources',0),/Duas listas de fontes preenchidas/);
+ for(const [source,reason] of [
+  ['{"provider":"tmdb","tmdbSourceType":"DISCOVER","tmdbId":488}','DISCOVER'],
+  ['{"provider":"addon","addonId":"a","type":"movie","catalogId":"c"}','addon'],
+  ['{"provider":"trakt","traktListId":1}','trakt'],
+  ['{"provider":"future","anything":true}','desconhecida'],
+  ['{"provider":"tmdb","tmdbSourceType":"PERSON","tmdbId":0}','ID'],
+  ['{"provider":"tmdb","tmdbSourceType":"PERSON","tmdbId":-1}','ID'],
+  ['{"provider":"tmdb","tmdbSourceType":"PERSON","tmdbId":2147483648}','ID'],
+  [`{"provider":"tmdb","tmdbSourceType":"PERSON","tmdbId":${'9'.repeat(1000)}}`,'ID'],
+  ['{"provider":"tmdb","tmdbSourceType":"COMPANY","tmdbId":488}','pessoa/diretor']
+ ]) {
+  const d=new Document(make(source));assert.throws(()=>d.restrictTmdbSourceToDirectedMovies([0,'folders',0],'sources',0),reason);assert.equal(d.text,d.original);assert.equal(d.history.length,0);
+ }
+});
