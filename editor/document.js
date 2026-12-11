@@ -94,7 +94,7 @@ export function safeUrl(value) {
 }
 export class Document {
   constructor(text){this.original=text;this.text=text;this.root=parse(text);this.warnings=validate(this.root);this.history=[];}
-  commit(text,label){const root=parse(text),warnings=validate(root);this.history.push({text:this.text,label});this.text=text;this.root=root;this.warnings=warnings;}
+  commit(text,label,summary=label){const root=parse(text),warnings=validate(root);this.history.push({text:this.text,label,summary});this.text=text;this.root=root;this.warnings=warnings;}
   set(path,value,{raw=false}={}) {
     const parent=at(this.root,path.slice(0,-1)),key=path.at(-1),node=parent?.children?.[key];
     if(parent?.type!=='object') fail(path.join('.'),'destino inválido');
@@ -106,8 +106,13 @@ export class Document {
     if(enums[key]&&!enums[key].includes(value)) fail(path.join('.'),'opção não reconhecida para nova edição');
     if(key==='tmdbSourceType' && value!=='DISCOVER' && !/^[1-9]\d*$/.test(val(parent,'tmdbId')||'')) fail(path.join('.'),'informe primeiro um tmdbId positivo');
     if(key==='traktListId' && (!/^-?\d+$/.test(token) || BigInt(token)<=0n || BigInt(token)>9223372036854775807n)) fail(path.join('.'),'esperado ID positivo de 64 bits');
+    if(node && (this.text.slice(node.start,node.end)===token || (!raw && node.type==='string' && node.value===value))) return;
+    const names={title:'Título',tileShape:'Formato',viewMode:'Organização',hideTitle:'Visibilidade do título',coverImageUrl:'Capa',focusGifUrl:'Arte em foco',focusGifEnabled:'Uso da arte em foco',pinToTop:'Fixação no topo'};
+    const collection=at(this.root,[path[0]]),folder=path[1]==='folders'?at(this.root,path.slice(0,3)):null;
+    const target=[val(collection,'title'),folder&&val(folder,'title')].filter(Boolean).join(' → ');
+    const summary=`${target}: alteração em ${names[key]||'Configuração da fonte'}.`;
     const next=node?this.text.slice(0,node.start)+token+this.text.slice(node.end):this.text.slice(0,parent.end-1)+(Object.keys(parent.children).length?',':'')+JSON.stringify(key)+':'+token+this.text.slice(parent.end-1);
-    this.commit(next,`${path.join('.')}: ${node ? this.text.slice(node.start,node.end) : '(ausente)'} → ${token}`);
+    this.commit(next,`${path.join('.')}: ${node ? this.text.slice(node.start,node.end) : '(ausente)'} → ${token}`,summary);
   }
   editSource(folderPath,key,index,field,value,options) {
     const folder=at(this.root,folderPath),source=folder.children[key]?.children[index];
@@ -120,7 +125,7 @@ export class Document {
     const n=at(this.root,path);if(n?.type!=='array') throw new Error('Lista inválida');const target=index+delta;
     if(target<0||target>=n.children.length)return;
     const parts=n.children.map(c=>this.text.slice(c.start,c.end));[parts[index],parts[target]]=[parts[target],parts[index]];
-    this.commit(this.text.slice(0,n.start)+'['+parts.join(',')+']'+this.text.slice(n.end),`${path.join('.')||'Coleções'}: ordem alterada`);
+    this.commit(this.text.slice(0,n.start)+'['+parts.join(',')+']'+this.text.slice(n.end),`${path.join('.')||'Coleções'}: ordem alterada`,path.length?`${val(at(this.root,[path[0]]),'title')}: ordem das pastas alterada.`:'Ordem das coleções alterada.');
   }
   undo(){const h=this.history.pop();if(h){this.text=h.text;this.root=parse(this.text);this.warnings=validate(this.root);}}
   backup(){return this.original;}

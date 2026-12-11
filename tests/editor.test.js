@@ -43,3 +43,10 @@ test('tipos dos filtros conhecidos rejeitam edições inválidas sem modificar d
  d.editSource([0,'folders',0],'sources',0,['filters','voteAverageGte'],'8.25',{raw:true});
  assert.match(d.text,/"voteAverageGte":8.25/);assert.match(d.text,/"extension":\{"value":true\}/);
 });
+
+test('resumo usa nomes legíveis e edição sem efeito não gera histórico',()=>{
+ const d=new Document(fixture);d.set([0,'title'],'Coleção');assert.equal(d.history.length,0);
+ d.set([0,'folders',0,'tileShape'],'LANDSCAPE');assert.equal(d.history[0].summary,'Coleção → Pasta: alteração em Formato.');
+ d.set([0,'folders',0,'tileShape'],'LANDSCAPE');assert.equal(d.history.length,1);
+ assert.match(d.history[0].label,/0.folders.0.tileShape/);
+});
