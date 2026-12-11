@@ -21,7 +21,23 @@ function field(parent,path,key,label,{choices,kind='string',source}={}){
   else {input=el('input');input.type='text';input.value=node?.type==='null'?'':node?.value??'';}
   if(kind==='boolean'){input=el('select');for(const [v,t] of [['','Padrão do cliente'],['true','Sim'],['false','Não']]){const o=el('option',t);o.value=v;input.append(o);}input.value=node?.type==='null'?'':node?.value??'';}
   if (source && !source.nested.length) input.dataset.sourceField = key;
-  input.onchange=()=>guard(()=>{const previous=at(doc.root,[...path,key]);try{change(()=>{if(kind==='boolean'&&!input.value)throw new Error('Para remover um campo, restaure o arquivo original.');const options={raw:kind==='number'||kind==='boolean'};if(source)doc.editSource(fp(),source.key,source.index,[...source.nested,key],input.value,options);else doc.set([...path,key],input.value,options);},true);}catch(error){input.value=previous?.type==='null'?'':previous?.value??'';throw error;}});
+  input.onchange = () => guard(() => {
+    const previous = at(doc.root, [...path, key]);
+    const details = source && input.closest('.source');
+    try {
+      change(() => {
+        if (kind === 'boolean' && !input.value) throw new Error('Para remover um campo, restaure o arquivo original.');
+        const options = {raw: kind === 'number' || kind === 'boolean'};
+        if (source) doc.editSource(fp(), source.key, source.index, [...source.nested, key], input.value, options);
+        else doc.set([...path, key], input.value, options);
+      }, true);
+      if (details) delete details.dataset.editError;
+    } catch (error) {
+      input.value = previous?.type === 'null' ? '' : previous?.value ?? '';
+      if (details) details.dataset.editError = error.message;
+      throw error;
+    }
+  });
   l.append(input);parent.append(l);
 }
 function selector(parent,label,nodes,current,onchange){const l=el('label',label),s=el('select');s.dataset.selector=label;nodes.forEach((n,i)=>{const o=el('option',`${i+1}. ${val(n,'title')}`);o.value=i;s.append(o);});s.value=current;s.onchange=()=>onchange(Number(s.value));l.append(s);parent.append(l);}
@@ -47,6 +63,12 @@ function addDirectorMovieControl(details, index) {
   const note = el('p');
   note.tabIndex = -1;
   const apply = button('Usar apenas filmes dirigidos', () => {
+    // A click can blur a field, reject its pending edit and restore the old person ID.
+    if (details.dataset.editError) {
+      $('message').textContent = details.dataset.editError + ' O valor anterior foi restaurado. Confira a fonte.';
+      delete details.dataset.editError;
+      return;
+    }
     change(() => doc.restrictTmdbSourceToDirectedMovies(fp(), index), true);
     const source = folder().children.sources.children[index];
     for (const input of details.querySelectorAll('[data-source-field]')) {
