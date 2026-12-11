@@ -14,6 +14,17 @@ As coleções do perfil já usam fontes TMDB. No editor do Nuvio, as opções di
 
 A documentação oficial da API também descreve [descoberta de filmes](https://developer.themoviedb.org/reference/discover-movie) e [descoberta de séries](https://developer.themoviedb.org/reference/discover-tv).
 
+## Diretores de filmes
+
+Nas fontes TMDB do Nuvio, `tmdbId` identifica a pessoa. Com `tmdbSourceType: "DIRECTOR"` e `mediaType: "MOVIE"`, o cliente consulta os créditos combinados, seleciona a equipe com a função `Director` e filtra por filme. A fonte `PERSON` consulta o elenco. Uma pasta pode somar várias fontes, então vale conferir cada uma se um título inesperado continuar aparecendo. [Implementação na TV](https://github.com/NuvioMedia/NuvioTV/blob/c18ef0c6ea924409bbf91758072fd715185c06fc/app/src/main/java/com/nuvio/tv/core/tmdb/TmdbCollectionSourceResolver.kt#L210) · [Implementação no celular](https://github.com/NuvioMedia/NuvioMobile/blob/d0241f2b5651b0dfd00f497f03a7faa158ba72ca/composeApp/src/commonMain/kotlin/com/nuvio/app/features/collection/TmdbCollectionSourceResolver.kt#L251)
+
+Use estes dois títulos para conferir a fonte de Steven Spielberg (TMDB 488) no cliente.
+
+| Filme | Crédito de Spielberg | Resultado esperado nessa fonte |
+| --- | --- | --- |
+| *Jurassic Park* (1993) | Direção | Entra. [Ficha da Amblin](https://amblin.com/movie/jurassic-park/) |
+| *De Volta para o Futuro* (1985) | Produção executiva. Robert Zemeckis dirigiu o filme. | Fica de fora. [Notas oficiais de produção](https://www.backtothefuture.com/movies/production-notes-1985) |
+
 ## Oscar e edição da cerimônia
 
 O TMDB identifica cada cerimônia pelo número da edição na URL:
