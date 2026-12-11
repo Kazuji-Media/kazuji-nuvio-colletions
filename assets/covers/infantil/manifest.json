@@ -1,0 +1,157 @@
+{
+  "version": 1,
+  "collection": "infantil",
+  "pathBase": "manifest-directory",
+  "format": "png",
+  "locale": "pt-BR",
+  "approvedReference": {
+    "path": "animacao-focus.png",
+    "originalFilename": "infantil-animacao-robo-original-preview-v1.png",
+    "sha256": "8f8e46eb3611723323a8edc6f46b9376cc2cdb120fbe4fced05bfa87d76c6835"
+  },
+  "provenance": {
+    "type": "generated",
+    "tool": "image_gen",
+    "mode": "built-in",
+    "character": "Robô original coral, amarelo e roxo",
+    "normalDerivation": "Remoção do título com image_gen a partir da respectiva arte em foco; sem edição raster externa."
+  },
+  "covers": [
+    {
+      "id": "todos",
+      "label": "Todos",
+      "normal": "todos-normal.png",
+      "focus": "todos-focus.png",
+      "provenance": "generated",
+      "dimensions": {
+        "normal": {
+          "width": 1672,
+          "height": 941
+        },
+        "focus": {
+          "width": 1672,
+          "height": 941
+        }
+      }
+    },
+    {
+      "id": "animacao",
+      "label": "Animação",
+      "normal": "animacao-normal.png",
+      "focus": "animacao-focus.png",
+      "provenance": "generated",
+      "dimensions": {
+        "normal": {
+          "width": 1672,
+          "height": 941
+        },
+        "focus": {
+          "width": 1672,
+          "height": 941
+        }
+      }
+    },
+    {
+      "id": "aventura",
+      "label": "Aventura",
+      "normal": "aventura-normal.png",
+      "focus": "aventura-focus.png",
+      "provenance": "generated",
+      "dimensions": {
+        "normal": {
+          "width": 1672,
+          "height": 941
+        },
+        "focus": {
+          "width": 1672,
+          "height": 941
+        }
+      }
+    },
+    {
+      "id": "comedia",
+      "label": "Comédia",
+      "normal": "comedia-normal.png",
+      "focus": "comedia-focus.png",
+      "provenance": "generated",
+      "dimensions": {
+        "normal": {
+          "width": 1672,
+          "height": 941
+        },
+        "focus": {
+          "width": 1672,
+          "height": 941
+        }
+      }
+    },
+    {
+      "id": "fantasia",
+      "label": "Fantasia",
+      "normal": "fantasia-normal.png",
+      "focus": "fantasia-focus.png",
+      "provenance": "generated",
+      "dimensions": {
+        "normal": {
+          "width": 1672,
+          "height": 941
+        },
+        "focus": {
+          "width": 1672,
+          "height": 941
+        }
+      }
+    },
+    {
+      "id": "ficcao-cientifica",
+      "label": "Ficção científica",
+      "normal": "ficcao-cientifica-normal.png",
+      "focus": "ficcao-cientifica-focus.png",
+      "provenance": "generated",
+      "dimensions": {
+        "normal": {
+          "width": 1672,
+          "height": 941
+        },
+        "focus": {
+          "width": 1672,
+          "height": 941
+        }
+      }
+    },
+    {
+      "id": "documentarios",
+      "label": "Documentários",
+      "normal": "documentarios-normal.png",
+      "focus": "documentarios-focus.png",
+      "provenance": "generated",
+      "dimensions": {
+        "normal": {
+          "width": 1672,
+          "height": 941
+        },
+        "focus": {
+          "width": 1672,
+          "height": 941
+        }
+      }
+    },
+    {
+      "id": "musicais",
+      "label": "Musicais",
+      "normal": "musicais-normal.png",
+      "focus": "musicais-focus.png",
+      "provenance": "generated",
+      "dimensions": {
+        "normal": {
+          "width": 1672,
+          "height": 941
+        },
+        "focus": {
+          "width": 1672,
+          "height": 941
+        }
+      }
+    }
+  ]
+}

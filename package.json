@@ -1,0 +1,1 @@
+{"name":"kazuji-collections-editor","private":true,"type":"module","scripts":{"test":"node --test","build":"node scripts/build-editor.mjs"},"engines":{"node":">=20"}}

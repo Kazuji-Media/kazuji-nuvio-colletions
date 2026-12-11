@@ -91,3 +91,7 @@ As artes-base de gêneros foram obtidas de [tolbertsol/nuvio](https://github.com
 | Paramount+ | [paramount-plus.gif](https://raw.githubusercontent.com/Kazuji-Media/kazuji-nuvio-colletions/feat/ptbr-collections-artwork/assets/covers/streamings/paramount-plus.gif) |
 
 As duas animações foram publicadas pelos perfis verificados [NETFLIX](https://giphy.com/gifs/netflix-4KFmqHyCeKrh8FEAUu) e [Paramount+](https://giphy.com/gifs/paramountplus-paramount-plus-RYqQ4xZJ3GGDAU9Akm) no GIPHY. Foram usadas variantes reduzidas para carregar melhor em dispositivos móveis.
+
+## Configurador de coleções
+
+Editor estático em [editor/index.html](editor/index.html), com importação local, edição preservando tokens JSON, galeria infantil, calendário simulado e exportação com backup. Veja [como executar, testar e as limitações](docs/editor.md). Nenhuma publicação Pages é ativada por esta implementação.

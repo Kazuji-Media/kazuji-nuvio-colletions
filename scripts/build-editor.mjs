@@ -1,0 +1,34 @@
+import {mkdir,copyFile,readFile,mkdtemp,rename} from 'node:fs/promises';
+import {fileURLToPath} from 'node:url';
+import path from 'node:path';
+
+export async function buildEditor(root) {
+  const out=path.join(root,'dist');
+  const artifacts=path.join(root,'artifacts');
+  await mkdir(artifacts,{recursive:true});
+  // Build from an allowlist in a fresh directory. Never publish old output.
+  const stage=await mkdtemp(path.join(artifacts,'build-stage-'));
+  await mkdir(path.join(stage,'editor'));
+  for(const file of ['index.html','style.css','app.js','document.js','calendar.js'])
+    await copyFile(path.join(root,'editor',file),path.join(stage,'editor',file));
+  const assets=path.join(root,'assets/covers/infantil');
+  const manifest=JSON.parse(await readFile(path.join(assets,'manifest.json'),'utf8'));
+  await mkdir(path.join(stage,'assets/covers/infantil'),{recursive:true});
+  for(const file of ['manifest.json',...manifest.covers.flatMap(c=>[c.normal,c.focus])]) {
+    if(!/^[a-z0-9.-]+$/.test(file) || file==='.' || file==='..') throw new Error('Caminho de asset inválido');
+    await copyFile(path.join(assets,file),path.join(stage,'assets/covers/infantil',file));
+  }
+  // Preserve any previous output, including unexpected user files, outside dist.
+  const backup=await mkdtemp(path.join(artifacts,'build-backup-'));
+  let archived=false;
+  try {await rename(out,path.join(backup,'dist'));archived=true;}
+  catch(error) {if(error.code!=='ENOENT') throw error;}
+  try {await rename(stage,out);}
+  catch(error) {if(archived) await rename(path.join(backup,'dist'),out);throw error;}
+  return {out,backup:archived?path.join(backup,'dist'):null};
+}
+if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
+  const result=await buildEditor(fileURLToPath(new URL('../',import.meta.url)));
+  console.log('Build estático: dist/editor/index.html (somente editor e galeria infantil).');
+  if(result.backup) console.log('Saída anterior preservada fora do pacote:',result.backup);
+}
