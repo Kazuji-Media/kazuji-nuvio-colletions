@@ -18,6 +18,16 @@ export async function buildEditor(root) {
     if(!/^[a-z0-9.-]+$/.test(file) || file==='.' || file==='..') throw new Error('Caminho de asset inválido');
     await copyFile(path.join(assets,file),path.join(stage,'assets/covers/infantil',file));
   }
+  await mkdir(path.join(stage,'descobrir'));
+  await copyFile(path.join(root,'descobrir/index.html'),path.join(stage,'descobrir/index.html'));
+  const linhas='assets/covers/linhas';
+  await mkdir(path.join(stage,linhas),{recursive:true});
+  const discovery=['recentes','em-alta','aclamados'];
+  const stills=['aventura','cinema-tv','drama','familia','guerra','indicados','infantil',
+    'misterio','musica','noticias','novelas','reality','romance','talk-shows','vencedores'];
+  const files=[...discovery.flatMap(id=>[id+'.png',id+'.gif']),...stills.map(id=>id+'.png')];
+  for(const file of files)
+    await copyFile(path.join(root,linhas,file),path.join(stage,linhas,file));
   // Preserve any previous output, including unexpected user files, outside dist.
   const backup=await mkdtemp(path.join(artifacts,'build-backup-'));
   let archived=false;
@@ -29,6 +39,6 @@ export async function buildEditor(root) {
 }
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   const result=await buildEditor(fileURLToPath(new URL('../',import.meta.url)));
-  console.log('Build estático: dist/editor/index.html (somente editor e galeria infantil).');
+  console.log('Build estático: dist/editor/index.html e dist/descobrir/index.html.');
   if(result.backup) console.log('Saída anterior preservada fora do pacote:',result.backup);
 }

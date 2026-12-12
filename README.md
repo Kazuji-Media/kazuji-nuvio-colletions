@@ -94,4 +94,4 @@ As duas animações foram publicadas pelos perfis verificados [NETFLIX](https://
 
 ## Configurador de coleções
 
-Editor estático em [editor/index.html](editor/index.html), com importação local, edição preservando tokens JSON, galeria infantil, calendário simulado e exportação com backup. Veja [como executar, testar e as limitações](docs/editor.md). Nenhuma publicação Pages é ativada por esta implementação.
+Editor estático em [editor/index.html](editor/index.html), com importação local, edição preservando tokens JSON, galeria infantil, calendário simulado e exportação com backup. Veja [como executar, testar e as limitações](docs/editor.md). O GitHub Pages publica o [editor](https://kazuji-media.github.io/kazuji-nuvio-colletions/editor/) e a [prévia dos cristais de Descobrir](https://kazuji-media.github.io/kazuji-nuvio-colletions/descobrir/).

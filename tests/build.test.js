@@ -5,6 +5,10 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {buildEditor} from '../scripts/build-editor.mjs';
 const artifacts=fileURLToPath(new URL('../artifacts/',import.meta.url));
+const linhas=['aclamados','aventura','cinema-tv','drama','em-alta','familia','guerra','indicados',
+ 'infantil','misterio','musica','noticias','novelas','reality','recentes','romance','talk-shows','vencedores'];
+const pages=['descobrir/index.html',...linhas.map(id=>'assets/covers/linhas/'+id+'.png'),
+ ...['aclamados','em-alta','recentes'].map(id=>'assets/covers/linhas/'+id+'.gif')];
 async function fixture() {
  await mkdir(artifacts,{recursive:true});const root=await mkdtemp(path.join(artifacts,'test-build-'));
  await mkdir(path.join(root,'editor'));
@@ -13,6 +17,11 @@ async function fixture() {
  const covers=Array.from({length:8},(_,i)=>({normal:`${i}-normal.png`,focus:`${i}-focus.png`}));
  await writeFile(path.join(assets,'manifest.json'),JSON.stringify({covers}));
  for(const c of covers) for(const file of [c.normal,c.focus]) await writeFile(path.join(assets,file),'synthetic PNG placeholder');
+ for(const file of pages){
+  await mkdir(path.dirname(path.join(root,file)),{recursive:true});
+  await writeFile(path.join(root,file),file);
+ }
+ await writeFile(path.join(root,'assets/covers/linhas/private.json'),'private');
  return {root,covers};
 }
 async function files(root,prefix='') {
@@ -24,8 +33,8 @@ test('build em filesystem real exclui resíduos do pacote e preserva saída anti
  const {root,covers}=await fixture();await mkdir(path.join(root,'dist/private'),{recursive:true});
  await writeFile(path.join(root,'dist/private/export.json'),'private sentinel');
  const result=await buildEditor(root);
- const expected=['editor/index.html','editor/style.css','editor/app.js','editor/document.js','editor/calendar.js','assets/covers/infantil/manifest.json',...covers.flatMap(c=>[c.normal,c.focus].map(f=>`assets/covers/infantil/${f}`))].sort();
- assert.deepEqual(await files(result.out),expected);assert.equal(expected.length,22);
+ const expected=[...pages,'editor/index.html','editor/style.css','editor/app.js','editor/document.js','editor/calendar.js','assets/covers/infantil/manifest.json',...covers.flatMap(c=>[c.normal,c.focus].map(f=>`assets/covers/infantil/${f}`))].sort();
+ assert.deepEqual(await files(result.out),expected);for(const file of pages)assert.equal(await readFile(path.join(result.out,file),'utf8'),file);
  assert.equal(await readFile(path.join(result.backup,'private/export.json'),'utf8'),'private sentinel');
  await writeFile(path.join(root,'dist/stale.json'),'new sentinel');await buildEditor(root);
  assert.deepEqual(await files(result.out),expected);
