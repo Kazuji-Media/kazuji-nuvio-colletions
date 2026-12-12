@@ -1,6 +1,7 @@
-import {mkdir,copyFile,readFile,mkdtemp,rename} from 'node:fs/promises';
+import {mkdir,writeFile,copyFile,readFile,mkdtemp,rename} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
+import {publicCollections} from './public-collections.mjs';
 
 export async function buildEditor(root) {
   const out=path.join(root,'dist');
@@ -28,6 +29,7 @@ export async function buildEditor(root) {
   const files=[...discovery.flatMap(id=>[id+'.png',id+'.gif']),...stills.map(id=>id+'.png')];
   for(const file of files)
     await copyFile(path.join(root,linhas,file),path.join(stage,linhas,file));
+  await writeFile(path.join(stage,'Kazuji.json'), JSON.stringify(publicCollections, null, 2) + '\n');
   // Preserve any previous output, including unexpected user files, outside dist.
   const backup=await mkdtemp(path.join(artifacts,'build-backup-'));
   let archived=false;

@@ -1,3 +1,4 @@
+import {Document} from '../editor/document.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdir,mkdtemp,writeFile,readFile,readdir} from 'node:fs/promises';
@@ -22,6 +23,7 @@ async function fixture() {
   await writeFile(path.join(root,file),file);
  }
  await writeFile(path.join(root,'assets/covers/linhas/private.json'),'private');
+ await writeFile(path.join(root,'Kazuji.json'),'private profile sentinel');
  return {root,covers};
 }
 async function files(root,prefix='') {
@@ -33,7 +35,7 @@ test('build em filesystem real exclui resíduos do pacote e preserva saída anti
  const {root,covers}=await fixture();await mkdir(path.join(root,'dist/private'),{recursive:true});
  await writeFile(path.join(root,'dist/private/export.json'),'private sentinel');
  const result=await buildEditor(root);
- const expected=[...pages,'editor/index.html','editor/style.css','editor/app.js','editor/document.js','editor/calendar.js','assets/covers/infantil/manifest.json',...covers.flatMap(c=>[c.normal,c.focus].map(f=>`assets/covers/infantil/${f}`))].sort();
+ const expected=['Kazuji.json',...pages,'editor/index.html','editor/style.css','editor/app.js','editor/document.js','editor/calendar.js','assets/covers/infantil/manifest.json',...covers.flatMap(c=>[c.normal,c.focus].map(f=>`assets/covers/infantil/${f}`))].sort();
  assert.deepEqual(await files(result.out),expected);for(const file of pages)assert.equal(await readFile(path.join(result.out,file),'utf8'),file);
  assert.equal(await readFile(path.join(result.backup,'private/export.json'),'utf8'),'private sentinel');
  await writeFile(path.join(root,'dist/stale.json'),'new sentinel');await buildEditor(root);
@@ -43,4 +45,32 @@ test('falha na cópia não substitui último pacote válido',async()=>{
  const {root}=await fixture();await mkdir(path.join(root,'dist'));await writeFile(path.join(root,'dist/old.txt'),'last good');
  await writeFile(path.join(root,'assets/covers/infantil/manifest.json'),JSON.stringify({covers:[{normal:'missing.png',focus:'missing.png'}]}));
  await assert.rejects(buildEditor(root));assert.equal(await readFile(path.join(root,'dist/old.txt'),'utf8'),'last good');
+});
+
+test('Kazuji.json contém só as 16 pastas públicas e fontes TMDB', async()=>{
+ const {root}=await fixture();
+ const {out}=await buildEditor(root);
+ const text=await readFile(path.join(out,'Kazuji.json'),'utf8');
+ new Document(text);
+ const collections=JSON.parse(text);
+ assert.deepEqual(collections.map(c=>[c.title,c.folders.map(f=>f.title)]),[
+  ['Descobrir',['Recentes','Em alta','Aclamados']],
+  ['Gêneros',['Aventura','Drama','Família','Guerra','Mistério','Música','Romance',
+   'Cinema TV','Infantil','Notícias','Reality','Novelas','Talk shows']]
+ ]);
+ assert.doesNotMatch(text,/trakt|addon|private profile|community/i);
+ const base='https://kazuji-media.github.io/kazuji-nuvio-colletions/';
+ for(const c of collections) for(const f of c.folders){
+  assert.deepEqual(f.catalogSources,[]);
+  assert.ok(f.sources.length>0);
+  for(const s of f.sources){
+   assert.equal(s.provider,'tmdb');
+   assert.equal(s.tmdbSourceType,'DISCOVER');
+  }
+  assert.equal(!!f.focusGifEnabled,c.title==='Descobrir');
+  for(const url of [f.coverImageUrl,...(f.focusGifEnabled?[f.focusGifUrl]:[])]){
+   assert.ok(url.startsWith(base));
+   assert.ok(pages.includes(url.slice(base.length)));
+  }
+ }
 });
