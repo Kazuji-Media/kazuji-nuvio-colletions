@@ -2,6 +2,12 @@
 
 Capas, emblemas e referências de fontes para as coleções do Nuvio. O repositório é público e os arquivos podem ser usados diretamente por URL do GitHub Raw.
 
+## Coleções públicas
+
+[Baixar Kazuji.json](https://kazuji-media.github.io/kazuji-nuvio-colletions/Kazuji.json) com as 3 pastas de Descobrir e as 13 novas de Gêneros. Todas as fontes usam o TMDB. A [prévia de Descobrir](https://kazuji-media.github.io/kazuji-nuvio-colletions/descobrir/) mostra os cristais animados.
+
+**Faça backup antes de importar.** A importação no Nuvio substitui as coleções do perfil. Para experimentar sem perder a configuração atual, use um perfil de teste.
+
 ## Diretores
 
 38 diretores com portrait colorido, portrait P&B e landscape transparente em resolução nativa.
