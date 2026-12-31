@@ -28,3 +28,11 @@ Antes de implementar ou abrir Pull Requests neste repositório, verifique sempre
 <!-- development-hq:end -->
 
 <!-- Instruções específicas deste repositório podem ser adicionadas abaixo desta linha sem serem sobrescritas pelo sync de governança. -->
+
+## Kazuji Nuvio Collections
+
+O formato da coleção é interpretado por `editor/document.js`. A seleção dos arquivos publicados fica em `scripts/build-editor.mjs`. Consulte `docs/editor.md` para entender a importação.
+
+No Node 22, rode `npm test` e `npm run build`. Abra uma cópia fictícia com duas coleções, edite uma e reabra o arquivo exportado. Confira se a segunda coleção, as pastas e os campos desconhecidos continuaram intactos.
+
+**Alcance e reversão** — a leitura afeta os backups existentes. A escrita afeta os arquivos que serão importados no Nuvio. Restaurar o editor anterior reverte o site. Para recuperar os dados de um perfil, use uma cópia do backup original.
